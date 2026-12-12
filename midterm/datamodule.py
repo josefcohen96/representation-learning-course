@@ -10,8 +10,7 @@ import pytorch_lightning as pl
 from datasets import load_dataset
 
 from augmentations import (
-    ContrastiveTransformations,
-    build_simclr_transform,
+    SimCLRAugment,
     build_image_transforms,
     TINY_MEAN,
     TINY_STD,
@@ -126,13 +125,23 @@ class ImageDataModule(pl.LightningDataModule):
     was about 25 times slower, and it was most of the epoch.
     """
 
-    def __init__(self, data_dir, dataset_name, batch_size, num_workers, two_views=False, label_fraction=1.0):
+    def __init__(
+        self,
+        data_dir,
+        dataset_name,
+        batch_size,
+        num_workers,
+        two_views=False,
+        label_fraction=1.0,
+        augmentations=("crop", "flip", "color", "gray", "blur"),
+    ):
         super().__init__()
         self.data_dir = data_dir
         self.dataset_name = dataset_name
         self.batch_size = batch_size
         self.num_workers = num_workers
-        self.two_views = two_views  # SimCLR: each item is (xi, xj) instead of one image
+        self.two_views = two_views  # SimCLR: each batch is (xi, xj) instead of one image tensor
+        self.augmentations = augmentations  # SimCLR: the recipe of a view. See augmentations.py.
         self.label_fraction = label_fraction
         self.train_ds = None
 
@@ -154,10 +163,10 @@ class ImageDataModule(pl.LightningDataModule):
         # These two run on the GPU, on a whole batch. See on_after_batch_transfer.
         self.train_transform, self.eval_transform = build_image_transforms(mean, std)
 
-        # SimCLR is the exception: xi and xj are two draws of the SimCLR augmentation,
-        # which is different for every image, so it runs per image inside the dataset.
+        # SimCLR: xi and xj are two draws of this augmentation. It also runs on the GPU,
+        # and every image of the batch gets its own random crop, colors and blur.
         # Val and test use that same policy, so their loss is the contrastive loss too.
-        per_image = ContrastiveTransformations(build_simclr_transform()) if self.two_views else None
+        self.view_transform = SimCLRAugment(self.augmentations, mean, std)
 
         # The complete training set. k-NN uses it as the neighbors.
         self.train_eval_ds = TensorImageDataset(images, labels, train_idx)
@@ -166,15 +175,15 @@ class ImageDataModule(pl.LightningDataModule):
             train_idx = label_subset(train_idx, labels.tolist(), self.label_fraction)
 
         # train and val read the same image tensor, with different rows
-        self.train_ds = TensorImageDataset(images, labels, train_idx, per_image)
-        self.val_ds = TensorImageDataset(images, labels, val_idx, per_image)
-        self.test_ds = TensorImageDataset(test_images, test_labels, range(len(test_labels)), per_image)
+        self.train_ds = TensorImageDataset(images, labels, train_idx)
+        self.val_ds = TensorImageDataset(images, labels, val_idx)
+        self.test_ds = TensorImageDataset(test_images, test_labels, range(len(test_labels)))
 
     def on_after_batch_transfer(self, batch, dataloader_idx):
         # Lightning calls this after it moved the batch to the GPU.
-        if self.two_views:
-            return batch  # the dataset already transformed xi and xj
         x, y = batch  # x: uint8 [B, 3, 64, 64]
+        if self.two_views:
+            return (self.view_transform(x), self.view_transform(x)), y  # two different views of each image
         # Training adds the random flip. It is drawn once for the whole batch, not per image.
         transform = self.train_transform if self.trainer.training else self.eval_transform
         return transform(x), y

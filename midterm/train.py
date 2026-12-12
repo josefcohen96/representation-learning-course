@@ -88,6 +88,7 @@ def run(mode):
         num_workers=config.NUM_WORKERS,
         two_views=two_views,
         label_fraction=label_fraction,
+        augmentations=config.AUGMENTATIONS,
     )
 
     if mode in ("knn", "robustness"):
@@ -129,7 +130,7 @@ def run(mode):
     if mode == "pretrain":
         details += f", noise std {config.NOISE_STD}"
     if mode == "pretrain_simclr":
-        details += f", loss {config.CONTRASTIVE_LOSS}"
+        details += f", loss {config.CONTRASTIVE_LOSS}, augmentations {config.AUGMENTATIONS}"
     print(details)
     trainer.fit(model, dm)
     val_metrics = trainer.validate(model, dm)[0]

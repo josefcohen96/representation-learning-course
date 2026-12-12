@@ -66,12 +66,15 @@ ROBUSTNESS_MASK_SIZES = (0, 16, 32, 48)  # side of a hidden square, a corruption
 
 # SimCLR (model.SimCLR, losses in losses.py). The encoder is still LATENT_DIM wide.
 # The projector is thrown away after pretraining. The other batch rows are negatives.
-# CONTRASTIVE_LOSS: "nt_xent" or "triplet".
-TEMPERATURE = 0.07  # NT-Xent
-TRIPLET_MARGIN = 0.2  # triplet loss
+# CONTRASTIVE_LOSS: "nt_xent", "dcl" or "triplet".
+TEMPERATURE = 0.07  # nt_xent and dcl
+TRIPLET_MARGIN = 0.2  # triplet, in units of cosine similarity
 PROJECTOR_DIM = 128  # g(h) width; its hidden layer is 4 times this, as in the tutorial
 SIMCLR_BATCH_SIZE = 256
 CONTRASTIVE_LOSS = "nt_xent"
+# The recipe of a SimCLR view: any of "crop", "flip", "color", "gray", "blur" (augmentations.py).
+# This is the SimCLR default, all five.
+AUGMENTATIONS = ("crop", "flip", "color", "gray", "blur")
 
 # Modes that train with labels: pretrain_supervise_encoder, linear_probe, finetune, end_to_end
 CLASSIFIER_NUM_EPOCHS = 100  # an upper limit. EarlyStopping usually stops before it.

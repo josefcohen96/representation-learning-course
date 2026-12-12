@@ -1,6 +1,7 @@
 # Midterm: self-supervised encoders on Tiny-ImageNet
 
 Part A: a denoising autoencoder (DAE), tuned by k-NN accuracy and compared with three baselines.
+Part B: SimCLR with three contrastive losses (NT-Xent, DCL, margin triplet) and an augmentation ablation.
 The code starts as a copy of `lec4` and keeps its layout: `config.py`, `train.py`, `model.py`,
 `datamodule.py`, `callbacks.py`.
 
@@ -31,6 +32,7 @@ python train.py --config configs/a3_dae.py --mode knn linear_probe --dataset cif
 |---|---|
 | `pretrain` | trains the autoencoder without labels, saves the encoder. `NOISE_STD = 0` is the plain autoencoder. |
 | `pretrain_supervise_encoder` | trains the same encoder with labels, from scratch, saves the encoder |
+| `pretrain_simclr` | trains SimCLR without labels, saves the encoder. `CONTRASTIVE_LOSS` is `nt_xent`, `dcl` or `triplet`, and `AUGMENTATIONS` is the recipe of a view. |
 | `random_init` | saves an untrained encoder |
 | `knn` | k-NN accuracy of the saved encoder (k = 20, cosine similarity, weighted vote). No training. |
 | `linear_probe` | frozen encoder + a new linear layer |
@@ -56,13 +58,26 @@ python make_figures.py # figures/*.png and results/part_a_results_summary.json
 `run_tuning.py` and `run_final.py` only write config files and call `train.py`. They skip
 experiments that already have results, so they can be stopped and started again.
 
+## Reproduce Part B
+
+```bash
+python run_part_b.py          # B1: tunes the three losses, batch size 64 run, evaluation of each winner
+python run_part_b2.py         # B2: every augmentation alone and in pairs, then the full runs
+python make_figures_part_b.py # figures/b1_*.png, figures/b2_*.png and results/part_b_summary.md
+```
+
+Run them in this order: B2 uses the tuned temperature and the best loss of B1.
+Tuning and the ablation use the proxy setting (30 epochs). Only the two final runs of B2 train for 100 epochs.
+Like the Part A scripts, they only write config files and call `train.py`, and they skip what is already done.
+
 ## Where things are saved
 
 | path | content |
 |---|---|
 | `configs/<run>.py` | the config file of each run |
 | `results/<run>.json` | every number the run produced, with its hyperparameters |
-| `results/part_a_results_summary.json` | all results in one file |
+| `results/part_a_results_summary.json` | all Part A results in one file |
+| `results/part_b_summary.md` | the Part B tables. `part_b_results_summary.json` has the same numbers. |
 | `figures/` | the figures of the report |
 | `tb_logs/<run>/` | TensorBoard curves (not committed, see the link below) |
 | `encoders/<run>.pt` | the trained encoders (not committed) |

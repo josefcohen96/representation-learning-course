@@ -5,7 +5,7 @@ import pytorch_lightning as pl
 import torchmetrics
 import torchvision
 
-from losses import nt_xent_loss, triplet_loss
+from losses import LOSSES, embedding_stats, view_similarities
 
 
 class NN(pl.LightningModule):
@@ -389,7 +389,7 @@ class SimCLR(pl.LightningModule):
 
     The encoder is the same small conv encoder as AutoEncoder, so the file
     written by train.py loads in EncoderClassifier. Each view is encoded to h
-    and projected to z. The loss is nt_xent_loss or triplet_loss. The projector is not saved.
+    and projected to z. The loss is one of losses.LOSSES. The projector is not saved.
     """
 
     def __init__(self, learning_rate, latent_dim, projector_dim, temperature, margin, loss_name):
@@ -398,7 +398,10 @@ class SimCLR(pl.LightningModule):
         self.lr = learning_rate
         self.temperature = temperature
         self.margin = margin
+        if loss_name not in LOSSES:
+            raise ValueError(f"Unknown loss {loss_name!r}. Use one of {sorted(LOSSES)}.")
         self.loss_name = loss_name
+        self.val_embeddings = []  # (h1, h2, z1, z2) of every validation batch, for embedding_stats
 
         self.encoder = build_encoder(latent_dim)  # same encoder as AutoEncoder
         # g(h): Linear -> ReLU -> Linear, with a 4x wider hidden layer.
@@ -418,6 +421,14 @@ class SimCLR(pl.LightningModule):
     def validation_step(self, batch, batch_idx):
         return self._common_step(batch, "val")
 
+    def on_validation_epoch_end(self):
+        # Alignment, uniformity and the collapse check need all validation images at once,
+        # not one batch. z is what the loss sees. h is what k-NN and the linear probe use.
+        h1, h2, z1, z2 = (torch.cat(parts) for parts in zip(*self.val_embeddings))
+        self.val_embeddings.clear()
+        for name, stats in (("z", embedding_stats(z1, z2)), ("h", embedding_stats(h1, h2))):
+            self.log_dict({f"val_{name}_{stat}": value for stat, value in stats.items()})
+
     def test_step(self, batch, batch_idx):
         return self._common_step(batch, "test")
 
@@ -431,12 +442,11 @@ class SimCLR(pl.LightningModule):
         z1 = self.projector(h1)  # [B, latent_dim] -> [B, projector_dim]
         z2 = self.projector(h2)  # [B, latent_dim] -> [B, projector_dim]
 
-        if self.loss_name == "nt_xent":
-            loss = nt_xent_loss(z1, z2, self.temperature)
-        elif self.loss_name == "triplet":
-            loss = triplet_loss(z1, z2, self.margin)
-        else:
-            raise ValueError(f"Unknown loss {self.loss_name!r}. Use 'nt_xent' or 'triplet'.")
+        # nt_xent and dcl are tuned by the temperature, triplet by the margin.
+        strength = self.margin if self.loss_name == "triplet" else self.temperature
+        loss = LOSSES[self.loss_name](z1, z2, strength)
+        if mode == "val":
+            self.val_embeddings.append((h1.detach(), h2.detach(), z1.detach(), z2.detach()))
 
         self.log(
             f"{mode}_loss",
@@ -463,35 +473,21 @@ class SimCLR(pl.LightningModule):
 
     def _pair_stats(self, z1, z2):
         """Scalars for TensorBoard. They are not part of the loss."""
-        z1 = F.normalize(z1.detach(), dim=-1)
-        z2 = F.normalize(z2.detach(), dim=-1)
-        # Cosine similarity of every anchor in z1 with every view in z2.
-        pair = torch.mm(z1, z2.t())  # [B, B]
-        eye = torch.eye(pair.shape[0], dtype=torch.bool, device=pair.device)
-        n_negatives = pair.shape[0] * (pair.shape[0] - 1)
+        sim, is_self, is_pos = view_similarities(z1.detach(), z2.detach())
+        is_neg = ~(is_self | is_pos)
+        positive = sim[is_pos].unsqueeze(1)  # [2B, 1]
+        # Rank of the positive among the other 2B - 1 views. 0 means it is the nearest.
+        rank = ((sim > positive) & ~is_self).sum(dim=1)
         stats = {
-            "pos_sim": pair.diag().mean(),
-            "neg_sim": pair.masked_fill(eye, 0).sum() / n_negatives,
+            "pos_sim": positive.mean(),
+            "neg_sim": sim[is_neg].mean(),
+            "acc_top1": (rank == 0).float().mean(),
+            "acc_top5": (rank < 5).float().mean(),
+            "acc_mean_pos": (rank + 1).float().mean(),
         }
-
-        if self.loss_name == "nt_xent":
-            # Rank of the matching view among the other 2B - 1 rows. 0 means it is the nearest.
-            out = torch.cat([z1, z2], dim=0)
-            sim = torch.mm(out, out.t())
-            n = sim.shape[0]
-            self_mask = torch.eye(n, dtype=torch.bool, device=sim.device)
-            index = torch.arange(n, device=sim.device)
-            positive = sim[index, (index + n // 2) % n]
-            rank = ((sim > positive.unsqueeze(1)) & ~self_mask).sum(dim=1)
-            stats["acc_top1"] = (rank == 0).float().mean()
-            stats["acc_top5"] = (rank < 5).float().mean()
-            stats["acc_mean_pos"] = (rank + 1).float().mean()
-        elif self.loss_name == "triplet":
-            # Share of negatives that still violate the margin.
-            dist = (2 - 2 * pair).clamp(min=0)
-            positive = dist.diag().unsqueeze(1)
-            violate = (positive - dist + self.margin > 0) & ~eye
-            stats["active"] = violate.float().sum() / (~eye).float().sum()
+        if self.loss_name == "triplet":
+            # Share of negatives that still break the margin. Only these give a gradient.
+            stats["active"] = (sim - positive + self.margin > 0)[is_neg].float().mean()
         return stats
 
     def _log_views(self, xi, xj):

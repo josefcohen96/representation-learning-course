@@ -109,6 +109,12 @@ def save_results(name, metrics):
         "LEARNING_RATE": config.LEARNING_RATE,
         "BATCH_SIZE": config.BATCH_SIZE,
         "NUM_EPOCHS": config.NUM_EPOCHS,
+        # SimCLR
+        "CONTRASTIVE_LOSS": config.CONTRASTIVE_LOSS,
+        "TEMPERATURE": config.TEMPERATURE,
+        "TRIPLET_MARGIN": config.TRIPLET_MARGIN,
+        "SIMCLR_BATCH_SIZE": config.SIMCLR_BATCH_SIZE,
+        "AUGMENTATIONS": list(config.AUGMENTATIONS),
     }
     results[name] = metrics
     with open(path, "w") as f:

@@ -1,0 +1,45 @@
+{
+  "config": {
+    "NOISE_STD": 0.5,
+    "LATENT_DIM": 128,
+    "LEARNING_RATE": 0.001,
+    "BATCH_SIZE": 256,
+    "NUM_EPOCHS": 30,
+    "CONTRASTIVE_LOSS": "dcl",
+    "TEMPERATURE": 0.1,
+    "TRIPLET_MARGIN": 0.2,
+    "SIMCLR_BATCH_SIZE": 256,
+    "AUGMENTATIONS": [
+      "crop",
+      "flip",
+      "color",
+      "gray",
+      "blur"
+    ]
+  },
+  "pretrain_simclr tiny 1.0": {
+    "val_loss": 2.2727935314178467,
+    "val_pos_sim": 0.5809406042098999,
+    "val_neg_sim": 0.02818027324974537,
+    "val_acc_top1": 0.5576000213623047,
+    "val_acc_top5": 0.7027000188827515,
+    "val_acc_mean_pos": 20.981149673461914,
+    "val_z_alignment": 0.8380239009857178,
+    "val_z_uniformity": -3.7687745094299316,
+    "val_z_std": 0.9956756830215454,
+    "val_h_alignment": 0.6802879571914673,
+    "val_h_uniformity": -2.2962758541107178,
+    "val_h_std": 0.7855862379074097,
+    "test_loss": 2.286104202270508,
+    "test_pos_sim": 0.5789523720741272,
+    "test_neg_sim": 0.027213184162974358,
+    "test_acc_top1": 0.5528500080108643,
+    "test_acc_top5": 0.7045999765396118,
+    "test_acc_mean_pos": 20.83155059814453,
+    "epochs": 30
+  },
+  "knn tiny 1.0": {
+    "knn_val_accuracy": 0.1656000018119812,
+    "knn_test_accuracy": 0.16369999945163727
+  }
+}

@@ -1,0 +1,69 @@
+{
+  "config": {
+    "NOISE_STD": 0.5,
+    "LATENT_DIM": 128,
+    "LEARNING_RATE": 0.001,
+    "BATCH_SIZE": 256,
+    "NUM_EPOCHS": 30,
+    "CONTRASTIVE_LOSS": "triplet",
+    "TEMPERATURE": 0.07,
+    "TRIPLET_MARGIN": 0.1,
+    "SIMCLR_BATCH_SIZE": 256,
+    "AUGMENTATIONS": [
+      "crop",
+      "flip",
+      "color",
+      "gray",
+      "blur"
+    ]
+  },
+  "pretrain_simclr tiny 1.0": {
+    "val_loss": 0.011439294554293156,
+    "val_pos_sim": 0.7492640614509583,
+    "val_neg_sim": 0.3853214979171753,
+    "val_acc_top1": 0.3984000086784363,
+    "val_acc_top5": 0.5992500185966492,
+    "val_acc_mean_pos": 23.961999893188477,
+    "val_active": 0.11105874180793762,
+    "val_z_alignment": 0.50147944688797,
+    "val_z_uniformity": -2.346790075302124,
+    "val_z_std": 0.7855302691459656,
+    "val_h_alignment": 0.7299140691757202,
+    "val_h_uniformity": -2.39388370513916,
+    "val_h_std": 0.802642285823822,
+    "test_loss": 0.01121055893599987,
+    "test_pos_sim": 0.7499195337295532,
+    "test_neg_sim": 0.38428202271461487,
+    "test_acc_top1": 0.40165001153945923,
+    "test_acc_top5": 0.6025999784469604,
+    "test_acc_mean_pos": 23.5135498046875,
+    "test_active": 0.10970921814441681,
+    "epochs": 30
+  },
+  "knn tiny 1.0": {
+    "knn_val_accuracy": 0.14579999446868896,
+    "knn_test_accuracy": 0.15230000019073486
+  },
+  "linear_probe tiny 1.0": {
+    "val_loss": 4.288154125213623,
+    "val_accuracy": 0.1412999927997589,
+    "val_top5_accuracy": 0.3343000113964081,
+    "test_loss": 4.307124137878418,
+    "test_accuracy": 0.13580000400543213,
+    "test_top5_accuracy": 0.32829999923706055,
+    "epochs": 35
+  },
+  "knn cifar100 1.0": {
+    "knn_val_accuracy": 0.29319998621940613,
+    "knn_test_accuracy": 0.2886999845504761
+  },
+  "linear_probe cifar100 1.0": {
+    "val_loss": 2.993614673614502,
+    "val_accuracy": 0.28679999709129333,
+    "val_top5_accuracy": 0.5803999900817871,
+    "test_loss": 3.024181365966797,
+    "test_accuracy": 0.28540000319480896,
+    "test_top5_accuracy": 0.5730000138282776,
+    "epochs": 28
+  }
+}

@@ -76,5 +76,11 @@ class EpochMetricsCallback(Callback):
                 "val_acc_top5",
                 "val_acc_mean_pos",
                 "val_active",
+                "val_z_alignment",
+                "val_z_uniformity",
+                "val_z_std",
+                "val_h_alignment",
+                "val_h_uniformity",
+                "val_h_std",
             ],
         )
